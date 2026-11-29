@@ -1,0 +1,12 @@
+﻿node_modules/
+dist/
+dist-ssr/
+*.local
+*.log
+startup.err
+startup.log
+ts_errors.txt
+ts_full_output.txt
+tsconfig.tsbuildinfo
+.env
+.env.*

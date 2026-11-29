@@ -363,7 +363,7 @@ export const PosCheckoutPage: React.FC = () => {
           </div>
 
           {/* Customer VIP Card */}
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F6] border border-[#E9E4E0] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FAF8F6] border border-[#E9E4E0] p-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FBE3DF] text-[#B94A3B]">
                 <UserCheck className="h-4 w-4" />
@@ -379,7 +379,7 @@ export const PosCheckoutPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-[#6B6361]">
+                <div className="text-[11px] text-[#6B6361] truncate">
                   {selectedCustomer ? selectedCustomer.mobile : 'No VIP member attached'}
                 </div>
               </div>
@@ -407,6 +407,7 @@ export const PosCheckoutPage: React.FC = () => {
                 Change
               </button>
             </div>
+          </div>
 
           {/* Cart Items */}
           <div className="max-h-60 overflow-y-auto divide-y divide-[#F3F1EF]">
@@ -487,7 +488,7 @@ export const PosCheckoutPage: React.FC = () => {
             <span className="text-[11px] font-medium text-[#6B6361] flex items-center gap-1">
               <Percent className="h-3 w-3" /> Manual Discount (%)
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {[0, 5, 10, 20].map((pct) => (
                 <button
                   key={pct}
@@ -510,7 +511,7 @@ export const PosCheckoutPage: React.FC = () => {
             <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B6361] mb-2">
               TENDER METHOD
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {(
                 [
                   { id: 'Cash', label: 'Cash', icon: Banknote },
@@ -560,7 +561,7 @@ export const PosCheckoutPage: React.FC = () => {
                     value={cashTendered}
                     onChange={(e) => setCashTendered(e.target.value)}
                     placeholder={`Tendered (default ${formatPHP(totalDue)})`}
-                    className="w-full rounded-xl bg-[#F3F1EF] px-3 py-1.5 font-mono-code text-xs outline-none"
+                    className="min-w-0 w-full rounded-xl bg-[#F3F1EF] px-3 py-1.5 font-mono-code text-xs outline-none"
                   />
                   <span className="shrink-0 font-mono-code text-xs font-semibold text-[#10B981]">
                     Change: {formatPHP(changeDue)}
@@ -657,7 +658,6 @@ export const PosCheckoutPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
 
       {/* Customer Selector Modal */}
       {showCustomerModal && (

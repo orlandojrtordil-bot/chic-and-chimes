@@ -1,8 +1,14 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 function sha256(input) {
   return crypto.createHash('sha256').update(input).digest('hex');
 }
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DB_PATH = path.join(__dirname, 'data.json');
 
 export function createInitialDatabase() {
   const now = new Date();
@@ -138,6 +144,23 @@ export function createInitialDatabase() {
       status: 'Active',
       failedAttempts: 0,
     },
+    {
+      id: 'USR-06',
+      fullName: 'Orlando Jr C. Tordil',
+      email: 'admin2@chicandchimes.ph',
+      employeeId: 'HQ-EMP-0002',
+      mobile: '+63 917 200 0002',
+      role: 'admin',
+      roleLabel: 'Owner / Admin',
+      branchId: 'ALL',
+      branchName: 'HQ Master Console',
+      terminalAccess: 'Master Root Access',
+      permissions: ['pos_checkout', 'inventory_restock', 'issue_po', 'manual_discount'],
+      pin: '7777',
+      password: 'AdminMaster2026!',
+      status: 'Active',
+      failedAttempts: 0,
+    },
   ];
 
   const customers = [
@@ -243,97 +266,176 @@ export function createInitialDatabase() {
     { id: 'SUP-06', name: 'Botanica Lab Manila', categoryFocus: 'Skincare & Mist', contactEmail: 'orders@botanicalab.ph', leadTimeDays: 2 },
   ];
 
-  const products = [
-    {
-      sku: 'CC-CLO-041',
-      name: 'Silk-Blend Pleated Midi Dress',
-      subtitle: 'Atelier Solene • Season SS26',
-      category: 'Dresses & Apparel',
-      supplierId: 'SUP-01',
-      supplierName: 'Manila Apparel Co.',
-      unitCost: 1800,
-      retailPrice: 3450,
-      stock: 4,
-      reserved: 1,
-      parLevel: 8,
-      rackLocation: 'Rack A-02 (Floor Display)',
-      variantsSummary: 'S (1), M (2), L (1)',
-      colorSizeNote: 'Almond, Terra Cotta',
-      imageUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      sku: 'CC-BAG-023',
-      name: 'Handcrafted Leather Saddle Bag',
-      subtitle: 'Kaviar Studio • Artisan Leather',
-      category: 'Handbags',
-      supplierId: 'SUP-02',
-      supplierName: 'Kaviar Studio Artisans',
-      unitCost: 2900,
-      retailPrice: 4890,
-      stock: 7,
-      reserved: 1,
-      parLevel: 10,
-      rackLocation: 'Display Front (Pedestal 1)',
-      variantsSummary: 'One Size',
-      colorSizeNote: 'Tan (4), Espresso (3)',
-      imageUrl: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      sku: 'CC-SHS-015',
-      name: 'Square-Toe Linen Mules',
-      subtitle: 'SoleCraft PH Footwear',
-      category: 'Footwear',
-      supplierId: 'SUP-03',
-      supplierName: 'SoleCraft PH',
-      unitCost: 1650,
-      retailPrice: 3100,
-      stock: 3,
-      reserved: 0,
-      parLevel: 6,
-      rackLocation: 'Rack B-03 (Size 37-39)',
-      variantsSummary: '36 (0), 37 (1), 38 (2), 39 (0)',
-      colorSizeNote: 'Sand Beige',
-      imageUrl: 'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      sku: 'CC-PRF-009',
-      name: 'Botanical Eau de Parfum (50ml)',
-      subtitle: 'Luxe Scents Fragrance Lab',
-      category: 'Fragrances',
-      supplierId: 'SUP-04',
-      supplierName: 'Luxe Scents Supply',
-      unitCost: 1350,
-      retailPrice: 2850,
-      stock: 9,
-      reserved: 1,
-      parLevel: 5,
-      rackLocation: 'Counter Shelf C-01',
-      variantsSummary: '50ml Dispenser',
-      colorSizeNote: 'Fig & Amber Accord',
-      imageUrl: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      sku: 'CC-DEC-008',
-      name: 'Artisan Ceramic Bell Chime',
-      subtitle: 'Chic & Chimes Studio Signature',
-      category: 'Home & Decor',
-      supplierId: 'SUP-05',
-      supplierName: 'Hacienda Crafts Co.',
-      unitCost: 780,
-      retailPrice: 1650,
-      stock: 6,
-      reserved: 0,
-      parLevel: 5,
-      rackLocation: 'Shelf D-04',
-      variantsSummary: 'Sage (3), Sand (2), Rust Clay (1)',
-      colorSizeNote: 'Terracotta Glaze',
-      imageUrl: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=600&q=80',
-    },
+const CATEGORIES = ['Dresses & Apparel', 'Handbags', 'Footwear', 'Fragrances', 'Home & Decor'];
+const GENDERS = ['For Men', 'For Women'];
+const PRODUCTS_PER_CATEGORY_GENDER = 525;
+
+const SUPPLIER_BY_CATEGORY = {
+  'Dresses & Apparel': 'SUP-01',
+  Handbags: 'SUP-02',
+  Footwear: 'SUP-03',
+  Fragrances: 'SUP-04',
+  'Home & Decor': 'SUP-05',
+};
+
+const SUPPLIER_NAME_BY_ID = Object.fromEntries(suppliers.map((s) => [s.id, s.name]));
+
+const PRICE_RANGE = {
+  'Dresses & Apparel': { min: 895, max: 14950 },
+  Handbags: { min: 950, max: 28500 },
+  Footwear: { min: 1295, max: 15800 },
+  Fragrances: { min: 650, max: 18500 },
+  'Home & Decor': { min: 595, max: 12900 },
+};
+
+const SKU_PREFIX = {
+  'Dresses & Apparel': 'CC-CLO-',
+  Handbags: 'CC-BAG-',
+  Footwear: 'CC-SHS-',
+  Fragrances: 'CC-PRF-',
+  'Home & Decor': 'CC-DEC-',
+};
+
+const RACK_BY_CATEGORY = {
+  'Dresses & Apparel': 'Rack A (Floor Display)',
+  Handbags: 'Display Front (Pedestal)',
+  Footwear: 'Rack B (Size 36-41)',
+  Fragrances: 'Counter Shelf C',
+  'Home & Decor': 'Shelf D',
+};
+
+const PRICE_ENDINGS = [950, 850, 750, 650, 490, 450, 350, 250, 150, 0];
+
+function phPrice(min, max) {
+  const raw = min + Math.random() * (max - min);
+  const base = Math.floor(raw / 1000) * 1000;
+  const valid = PRICE_ENDINGS.map((e) => base + e).filter((p) => p >= Math.max(min, 100) && p <= max);
+  if (valid.length > 0) return valid[Math.floor(Math.random() * valid.length)];
+  return Math.min(Math.max(Math.round(raw / 10) * 10, min), max);
+}
+
+function branchStock() {
+  const stock = {};
+  let total = 0;
+  for (const b of branches) {
+    const n = Math.floor(Math.random() * 26);
+    stock[b.id] = n;
+    total += n;
+  }
+  return { stock, total };
+}
+
+function pick(arr, i) {
+  return arr[i % arr.length];
+}
+
+const seedProducts = [
+  {
+    sku: 'CC-CLO-041',
+    name: 'Silk-Blend Pleated Midi Dress',
+    subtitle: 'Atelier Solene • Season SS26',
+    category: 'Dresses & Apparel',
+    gender: 'For Women',
+    supplierId: 'SUP-01',
+    supplierName: 'Manila Apparel Co.',
+    unitCost: 1800,
+    retailPrice: 3450,
+    stock: 4,
+    reserved: 1,
+    parLevel: 8,
+    rackLocation: 'Rack A-02 (Floor Display)',
+    variantsSummary: 'S (1), M (2), L (1)',
+    colorSizeNote: 'Almond, Terra Cotta',
+    description: 'A lightweight silk-blend pleated midi dress in almond and terra cotta.',
+    imageUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80',
+    branchStock: { 'BR-01': 3, 'BR-02': 1, 'BR-03': 0 },
+  },
+  {
+    sku: 'CC-BAG-023',
+    name: 'Handcrafted Leather Saddle Bag',
+    subtitle: 'Kaviar Studio • Artisan Leather',
+    category: 'Handbags',
+    gender: 'For Women',
+    supplierId: 'SUP-02',
+    supplierName: 'Kaviar Studio Artisans',
+    unitCost: 2900,
+    retailPrice: 4890,
+    stock: 7,
+    reserved: 1,
+    parLevel: 10,
+    rackLocation: 'Display Front (Pedestal 1)',
+    variantsSummary: 'One Size',
+    colorSizeNote: 'Tan (4), Espresso (3)',
+    description: 'Handcrafted artisan leather saddle bag in tan and espresso.',
+    imageUrl: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80',
+    branchStock: { 'BR-01': 4, 'BR-02': 2, 'BR-03': 1 },
+  },
+  {
+    sku: 'CC-SHS-015',
+    name: 'Square-Toe Linen Mules',
+    subtitle: 'SoleCraft PH Footwear',
+    category: 'Footwear',
+    gender: 'For Women',
+    supplierId: 'SUP-03',
+    supplierName: 'SoleCraft PH',
+    unitCost: 1650,
+    retailPrice: 3100,
+    stock: 3,
+    reserved: 0,
+    parLevel: 6,
+    rackLocation: 'Rack B-03 (Size 37-39)',
+    variantsSummary: '36 (0), 37 (1), 38 (2), 39 (0)',
+    colorSizeNote: 'Sand Beige',
+    description: 'Square-toe linen mules in sand beige.',
+    imageUrl: 'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=600&q=80',
+    branchStock: { 'BR-01': 2, 'BR-02': 1, 'BR-03': 0 },
+  },
+  {
+    sku: 'CC-PRF-009',
+    name: 'Botanical Eau de Parfum (50ml)',
+    subtitle: 'Luxe Scents Fragrance Lab',
+    category: 'Fragrances',
+    gender: 'For Women',
+    supplierId: 'SUP-04',
+    supplierName: 'Luxe Scents Supply',
+    unitCost: 1350,
+    retailPrice: 2850,
+    stock: 9,
+    reserved: 1,
+    parLevel: 5,
+    rackLocation: 'Counter Shelf C-01',
+    variantsSummary: '50ml Dispenser',
+    colorSizeNote: 'Fig & Amber Accord',
+    description: 'Botanical eau de parfum with fig and amber accord.',
+    imageUrl: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=600&q=80',
+    branchStock: { 'BR-01': 5, 'BR-02': 3, 'BR-03': 1 },
+  },
+  {
+    sku: 'CC-DEC-008',
+    name: 'Artisan Ceramic Bell Chime',
+    subtitle: 'Chic & Chimes Studio Signature',
+    category: 'Home & Decor',
+    gender: 'For Women',
+    supplierId: 'SUP-05',
+    supplierName: 'Hacienda Crafts Co.',
+    unitCost: 780,
+    retailPrice: 1650,
+    stock: 6,
+    reserved: 0,
+    parLevel: 5,
+    rackLocation: 'Shelf D-04',
+    variantsSummary: 'Sage (3), Sand (2), Rust Clay (1)',
+    colorSizeNote: 'Terracotta Glaze',
+    description: 'Artisan ceramic bell chime, Chic & Chimes studio signature.',
+    imageUrl: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=600&q=80',
+    branchStock: { 'BR-01': 4, 'BR-02': 1, 'BR-03': 1 },
+  },
     {
       sku: 'CC-BAG-031',
       name: 'Structured Mini Crossbody',
       subtitle: 'Kaviar Studio • Atelier Leather',
       category: 'Handbags',
+      gender: 'For Women',
       supplierId: 'SUP-02',
       supplierName: 'Kaviar Studio Artisans',
       unitCost: 2100,
@@ -344,13 +446,16 @@ export function createInitialDatabase() {
       rackLocation: 'Display Front (Pedestal 2)',
       variantsSummary: 'One Size',
       colorSizeNote: 'Terracotta (3), Cream (2)',
+      description: 'Structured mini crossbody in terracotta and cream.',
       imageUrl: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=600&q=80',
+      branchStock: { 'BR-01': 3, 'BR-02': 1, 'BR-03': 1 },
     },
     {
       sku: 'CC-ACC-064',
       name: 'Sculptural Brass Hair Pin Set (2 pcs)',
       subtitle: 'Hacienda Crafts Co.',
       category: 'Accessories',
+      gender: 'For Women',
       supplierId: 'SUP-05',
       supplierName: 'Hacienda Crafts Co.',
       unitCost: 420,
@@ -361,13 +466,16 @@ export function createInitialDatabase() {
       rackLocation: 'Counter Tray A-01',
       variantsSummary: 'Polished Brass (16), Matte Rose (8)',
       colorSizeNote: 'Hand-forged Brass',
+      description: 'Sculptural brass hair pin set, hand-forged.',
       imageUrl: 'https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80',
+      branchStock: { 'BR-01': 12, 'BR-02': 8, 'BR-03': 4 },
     },
     {
       sku: 'CC-BTY-044',
       name: 'Velvet Rose Hydrating Mist',
       subtitle: 'Botanica Lab Manila',
       category: 'Fragrances',
+      gender: 'For Women',
       supplierId: 'SUP-06',
       supplierName: 'Botanica Lab Manila',
       unitCost: 480,
@@ -378,13 +486,16 @@ export function createInitialDatabase() {
       rackLocation: 'Counter Shelf C-02',
       variantsSummary: '100ml Glass Dispenser',
       colorSizeNote: 'Standard',
+      description: 'Velvet rose hydrating mist in 100ml glass dispenser.',
       imageUrl: 'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=600&q=80',
+      branchStock: { 'BR-01': 0, 'BR-02': 0, 'BR-03': 0 },
     },
     {
       sku: 'CC-CLO-052',
       name: 'Linen Wrap Trench Coat',
       subtitle: 'Manila Apparel Co.',
       category: 'Dresses & Apparel',
+      gender: 'For Men',
       supplierId: 'SUP-01',
       supplierName: 'Manila Apparel Co.',
       unitCost: 2650,
@@ -395,9 +506,127 @@ export function createInitialDatabase() {
       rackLocation: 'Rack A-04',
       variantsSummary: 'S (1), M (1)',
       colorSizeNote: 'Oatmeal Linen',
+      description: 'Linen wrap trench coat in oatmeal linen.',
       imageUrl: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=600&q=80',
+      branchStock: { 'BR-01': 1, 'BR-02': 1, 'BR-03': 0 },
     },
   ];
+
+const ADJECTIVES = [
+  'Almond', 'Terra Cotta', 'Sage', 'Espresso', 'Cream', 'Navy', 'Blush', 'Charcoal',
+  'Olive', 'Dusty Rose', 'Sandal', 'Ivory', 'Slate', 'Rose Gold', 'Midnight', 'Champagne',
+  'Moss', 'Caramel', 'Pearl', 'Onyx', 'Stone', 'Fawn', 'Pecan', 'Biscuit', 'Linen',
+];
+const SEASONS = ['SS26', 'AW26', 'Resort26'];
+const VARIANTS_SUMMARY = ['S (2), M (3), L (2)', '36 (1), 37 (2), 38 (2), 39 (1), 40 (1)', 'One Size', '50ml (3), 100ml (2)', 'Sage (2), Sand (2), Rust (1)'];
+const COLOR_NOTES = [
+  'Almond & Terra Cotta', 'Sand Beige', 'Fig & Amber Accord', 'Terracotta Glaze',
+  'Oatmeal Linen', 'Tan & Espresso', 'Cream & Blush', 'Midnight Navy',
+  'Sage Green & Moss', 'Rose Gold', 'Champagne Gold', 'Onyx Black',
+];
+
+const NAME_BANK = {
+  'Dresses & Apparel': {
+    'For Women': [
+      'Silk Wrap Midi Dress', 'Linen Tiered Maxi Dress', 'Pleated Chiffon Sundress', 'Floral Print Wrap Dress',
+      'Knit Turtleneck Midi Dress', 'Denim Pinafore Dress', 'Satin Slip Dress', 'Lace Overlay Gown',
+      'Cotton Shift Dress', 'Wool-Blend Wrap Coat', 'Tweed Blazer Dress', 'Eyelet Embroidered Dress',
+      'Velvet Midi Dress', 'Organza Overlay Dress', 'Crepe Wrap Dress', 'Jacquard Midi Dress',
+      'Suede Sheath Dress', 'Cashmere Sweater Dress', 'Silk Camisole Dress', 'Linen Shirt Dress'
+    ],
+    'For Men': [
+      'Linen Barong Shirt', 'Cotton Polo Shirt', 'Denim Trucker Jacket', 'Chino Trousers',
+      'Linen Short-Sleeve Shirt', 'Wool Blazer', 'Corduroy Trousers', 'Twill Walking Shorts',
+      'Knit Crewneck Sweater', 'Oxford Button-Down Shirt', 'Suede Bomber Jacket', 'Herringbone Wool Coat',
+      'Pique Polo Shirt', 'Canvas Field Jacket', 'Flannel Shirt', 'Knit Cardigan',
+      'Twill Chino Shorts', 'Merino Sweater Vest', 'Silk Necktie Set', 'Leather Belt'
+    ],
+  },
+  Handbags: {
+    'For Women': [
+      'Leather Tote Bag', 'Suede Shoulder Bag', 'Canvas Crossbody Bag', 'Woven Raffia Bag',
+      'Leather Satchel', 'Micro Mini Bag', 'Bucket Bag', 'Clutch Wallet',
+      'Hobo Bag', 'Backpack Purse', 'Structured Top-Handle Bag', 'Drawstring Pouch',
+      'Saddle Crossbody', 'Quilted Flap Bag', 'Canvas Weekender', 'Leather Doctor Bag',
+      'Beaded Evening Clutch', 'Fringe Shoulder Bag', 'Clear PVC Tote', 'Suede Hobo Bag'
+    ],
+    'For Men': [
+      'Leather Messenger Bag', 'Canvas Tote Bag', 'Leather Briefcase', 'Crossbody Sling Bag',
+      'Duffel Bag', 'Leather Toiletry Kit', 'Rucksack Backpack', 'Leather Weekender',
+      'Card Holder Pouch', 'Camera Sling', 'Leather Portfolio', 'Canvas Gear Bag',
+      'Travel Dopp Kit', 'Leather Laptop Sleeve', 'Messenger Satchel', 'Nylon Packable Bag',
+      'Leather Passport Holder', 'Weekend Holdall', 'Structured Tote', 'Saddle Crossbody'
+    ],
+  },
+  Footwear: {
+    'For Women': [
+      'Leather Ankle Boots', 'Block Heel Sandals', 'Ballet Flats', 'Platform Sneakers',
+      'Leather Loafers', 'Espadrille Wedges', 'Knee-High Boots', 'Leather Mules',
+      'Strappy Sandals', 'Oxford Shoes', 'Chelsea Ankle Boots', 'Kitten Heel Pumps',
+      'Suede Desert Boots', 'Espadrille Flats', 'Loafer Moccasins', 'Slingback Heels',
+      'Ankle-Strap Sandals', 'Platform Loafers', 'Rain Boots', 'Running Sneakers'
+    ],
+    'For Men': [
+      'Leather Derby Shoes', 'Canvas Sneakers', 'Leather Loafers', 'Chelsea Boots',
+      'Suede Desert Boots', 'Monk Strap Shoes', 'Running Sneakers', 'Leather Sandals',
+      'Oxford Brogues', 'Work Boots', 'Suede Loafers', 'Canvas High-Tops',
+      'Leather Monk Shoes', 'Chelsea Suede Boots', 'Driving Moccasins', 'Trekking Boots',
+      'Cap-Toe Oxfords', 'Suede Chukka Boots', 'Leather Boat Shoes', 'Minimalist Sneakers'
+    ],
+  },
+  Fragrances: {
+    'For Women': [
+      'Floral Eau de Parfum', 'Vanilla Amber Mist', 'Rose Garden Perfume', 'Citrus Blossom Cologne',
+      'Musk & Sandalwood', 'White Tea Fragrance', 'Jasmine Nuit', 'Peony Bloom',
+      'Coconut Sun Mist', 'Lavender Fields', 'Orange Blossom EDP', 'Sandalwood Rose',
+      'Fig & Amber Accord', 'White Musk Cologne', 'Green Tea Mist', 'Peach Blossom',
+      'Night-Blooming Jasmine', 'Velvet Plum', 'Sea Salt & Freesia', 'Golden Mimosa'
+    ],
+    'For Men': [
+      'Woody Spice Cologne', 'Citrus Bergamot', 'Leather & Tobacco', 'Aquatic Marine',
+      'Vetiver Essence', 'Black Pepper Musk', 'Sandalwood Noir', 'Fresh Lime Cologne',
+      'Oud Accord', 'Marine Breeze', 'Cedarwood & Sage', 'Spiced Amber',
+      'Cool Mint Cologne', 'Tonka Bean & Vanilla', 'Vetiver & Grapefruit', 'Irish Leather',
+      'Aqua Oceanic', 'Saffron & Oud', 'Bergamot & Neroli', 'Dark Patchouli'
+    ],
+  },
+  'Home & Decor': {
+    'For Women': [
+      'Ceramic Table Lamp', 'Velvet Throw Pillow', 'Scented Soy Candle', 'Brass Wall Mirror',
+      'Marble Serving Tray', 'Linen Curtain Panel', 'Ceramic Vase Set', 'Wall Clock',
+      'Essential Oil Diffuser', 'Picture Frame Set', 'Silk Throw Blanket', 'Glass Terrarium',
+      'Marble Coaster Set', 'Floral Wall Art', 'Ceramic Planter Pot', 'Velvet Curtain Tieback',
+      'Pearl Jewelry Tray', 'Lavender Sachet Set', 'Ceramic Trinket Dish', 'Lace Table Runner'
+    ],
+    'For Men': [
+      'Leather Desk Mat', 'Brass Desk Organizer', 'Whiskey Glass Set', 'Canvas Wall Art',
+      'Leather Bookend Set', 'Industrial Desk Lamp', 'Cigar Humidor Box', 'World Map Wall Art',
+      'Leather Coaster Set', 'Wooden Magazine Rack', 'Brass Paperweight', 'Leather Catchall Tray',
+      'Wooden Desk Clock', 'Metal Bookends', 'Canvas Tote Organizer', 'Leather Key Tray',
+      'Glass Decanter Set', 'Wooden Cutting Board', 'Brass Compass Decor', 'Wool Floor Rug'
+    ],
+  },
+};
+
+function productName(category, gender, index) {
+  const bank = NAME_BANK[category][gender];
+  const base = pick(bank, index);
+  const adj = pick(ADJECTIVES, index);
+  const season = pick(SEASONS, index);
+  const extra = index >= bank.length ? ` • ${Math.floor(index / bank.length) + 1}` : '';
+  return `${adj} ${base} (${season})${extra}`;
+}
+
+function shortDesc(category, gender, name) {
+  const templates = {
+    'Dresses & Apparel': `A curated ${gender.toLowerCase()} boutique piece from our atelier collection.`,
+    Handbags: `Handcrafted ${gender.toLowerCase()} leather bag for everyday elegance.`,
+    Footwear: `Comfort-focused ${gender.toLowerCase()} footwear crafted in leather and canvas.`,
+    Fragrances: `A fine ${gender.toLowerCase()} fragrance blended with natural essences.`,
+    'Home & Decor': `A tasteful ${gender.toLowerCase()} home accent for curated living spaces.`,
+  };
+  return templates[category] || 'A Chic & Chimes boutique original.';
+}
 
   const shifts = [
     {
@@ -801,13 +1030,65 @@ export function createInitialDatabase() {
     receiptSeries: 'CC-2026',
   };
 
+  function generateProducts() {
+    const products = [...seedProducts];
+    let skuCounter = {
+      'Dresses & Apparel': 1001,
+      Handbags: 1001,
+      Footwear: 1001,
+      Fragrances: 1001,
+      'Home & Decor': 1001,
+    };
+
+    for (const category of CATEGORIES) {
+      const { min, max } = PRICE_RANGE[category];
+      const supplierId = SUPPLIER_BY_CATEGORY[category];
+      const supplierName = SUPPLIER_NAME_BY_ID[supplierId];
+      const rack = RACK_BY_CATEGORY[category];
+
+      for (const gender of GENDERS) {
+        for (let i = 0; i < PRODUCTS_PER_CATEGORY_GENDER; i++) {
+          const { stock, total } = branchStock();
+          const reserved = Math.floor(Math.random() * 3);
+          const retail = phPrice(min, max);
+          const costPrice = Math.round(retail * (0.40 + Math.random() * 0.15) / 10) * 10;
+          const sku = `${SKU_PREFIX[category]}${skuCounter[category]++}`;
+          const name = productName(category, gender, i);
+
+          products.push({
+            sku,
+            name,
+            subtitle: `${SUPPLIER_NAME_BY_ID[supplierId]} • Atelier Collection`,
+            category,
+            gender,
+            supplierId,
+            supplierName,
+            unitCost: costPrice,
+            retailPrice: retail,
+            stock: total,
+            reserved,
+            parLevel: Math.floor(Math.random() * 6) + 6,
+            rackLocation: category === 'Dresses & Apparel' ? `${rack} A-0${i % 9 + 1}` : rack,
+            variantsSummary: pick(VARIANTS_SUMMARY, i),
+            colorSizeNote: pick(COLOR_NOTES, i),
+            description: shortDesc(category, gender, name),
+            imageUrl: imageUrlFor(category, i),
+            branchStock: stock,
+          });
+        }
+      }
+    }
+
+    return products;
+  }
+
   return {
     branches,
     terminals,
     staff,
     customers,
     suppliers,
-    products,
+    products: generateProducts(),
     shifts,
     orders,
     holds,
@@ -817,4 +1098,125 @@ export function createInitialDatabase() {
     policies,
     nextReceiptSeq: 885,
   };
+}
+
+function imageUrlFor(category, index) {
+  const pools = {
+    'Dresses & Apparel': [
+      '1595777457583-95e059d581b8', '1515372039744-b8f02a3ae44e', '1517841905240-472988babdf9',
+      '1483985988355-763728e1945b', '1534528741775-53994a69daeb', '1515886657613-9f3515b0c78f',
+      '1502691876237-64b200af3d5d', '1521573537067-3e8877ad82c9', '1523381210434-271e8be1f52b',
+      '1533453830671-ea259c1a003e', '1516979187457-637ab9784620', '1526525160842-76751c350714',
+      '1520975704599-777122f5145f', '1541712977284-5376f1692ca2', '1560812689-2233893548e4',
+    ],
+    Handbags: [
+      '1548036328-c9fa89d128fa', '1590874103328-eac38a683ce7', '1515886657613-9f3515b0c78f',
+      '1544015203-7149a95e492d', '1515460797016-1c4a3e6f5f2e', '1533323991844-64bf0e8f8a00',
+      '1552393528-6d0267227834', '1544962617-b97d1685d15b', '1533518013799-7b0d3c56d083',
+      '1553704406-c055e2774a9a', '1544393685-3e82434e10f1', '1526522326234-1255f19b170e',
+      '1584486729439-0912e76e8f44', '1515809685723-88d879d9e6f9', '1535738983145-4e6e0a2f7c7d',
+    ],
+    Footwear: [
+      '1543163521-1bf539c55dd2', '1607082348722-38751761714b', '1595458510842-528fdf49c1f2',
+      '1533296266993-30e246e2f0e2', '1542620851-c9cc4e68ef22', '1526172000647-3207da49e74e',
+      '1593069603827-5e3c9c9657f9', '1543346168-4e8b9a2f6d1f', '1526103571634-17209f66df5a',
+      '1522312346375-ed5585c38871', '1605577102279-026e786f571e', '1543116054-d97408913ed8',
+      '1574568620611-48a4052cd1c3', '1532883231481-f3e5d437d565', '1529137401569-b109d8234b23',
+    ],
+    Fragrances: [
+      '1594035910387-fea47794261f', '1608248597279-f99d160bfcbc', '1527982075561-c6460e5a71c1',
+      '1569008329515-7f53a447cb4d', '1507003211169-0a1dd7228f2d', '1556228578-0d45b3942756',
+      '1522336537079-66b1c0a69e27', '1584481618609-585f9d3a2b84', '1518377013117-7f3752e20c32',
+      '1520773267385-d39d9e167f5b', '1529189366860-7b447b8e0b8b', '1513461248061-42615f636f66',
+      '1555176705-83e3523e0c72', '1522257879878-37e6089142d2', '1508142188820-219469c990df',
+    ],
+    'Home & Decor': [
+      '1610701596007-11502861dcfa', '1513519245086-02ff2442a3ea', '1507003211169-0a1dd7228f2d',
+      '1519389888247-414406103cae', '1560438752-fb91d9d31f0c', '1512917774380-69e4f142b763',
+      '1530357029586-1c0b8c5b6a0d', '1568605117036-5fe5e7bab0b7', '1544986536-e3f6a615187b',
+      '1558918218-f3e649e0581b', '1503376780353-7e6692767b70', '1534444350715-cf55e1638860',
+      '1571189354861-325dd8bd4ea6', '1544015302-1320a0383d35', '1518780668749-d75e717fbb87',
+    ],
+  };
+  const id = pools[category][index % pools[category].length];
+  return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=600&q=80`;
+}
+
+const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80';
+
+// ------------------------------------------------------------
+// When run directly: regenerate server/data.json while preserving
+// existing users, staff (incl. Orlando Jr C. Tordil), orders,
+// receipts, shifts, holds, inquiries and the audit trail.
+// ------------------------------------------------------------
+
+const argv0 = process.argv[1];
+const isDirectRun = Boolean(argv0) && argv0.toLowerCase().endsWith('seed.js');
+
+if (isDirectRun) {
+  let previous = null;
+  if (fs.existsSync(DB_PATH)) {
+    try {
+      previous = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
+    } catch {
+      previous = null;
+    }
+  }
+
+  const fresh = createInitialDatabase();
+
+  // Preserve existing live-state collections; only products are regenerated.
+  const ensuredStaff = previous?.staff ? [...previous.staff] : [...fresh.staff];
+  if (!ensuredStaff.some((s) => s.email.toLowerCase() === 'admin2@chicandchimes.ph')) {
+    ensuredStaff.push({
+      id: 'USR-06',
+      fullName: 'Orlando Jr C. Tordil',
+      email: 'admin2@chicandchimes.ph',
+      employeeId: 'HQ-EMP-0002',
+      mobile: '+63 917 200 0002',
+      role: 'admin',
+      roleLabel: 'Owner / Admin',
+      branchId: 'ALL',
+      branchName: 'HQ Master Console',
+      terminalAccess: 'Master Root Access',
+      permissions: ['pos_checkout', 'inventory_restock', 'issue_po', 'manual_discount'],
+      pin: '7777',
+      password: 'AdminMaster2026!',
+      status: 'Active',
+      failedAttempts: 0,
+    });
+  }
+
+  const db = {
+    branches: previous?.branches ?? fresh.branches,
+    terminals: previous?.terminals ?? fresh.terminals,
+    staff: ensuredStaff,
+    customers: previous?.customers ?? fresh.customers,
+    suppliers: previous?.suppliers ?? fresh.suppliers,
+    products: fresh.products,
+    shifts: previous?.shifts ?? fresh.shifts,
+    orders: previous?.orders ?? fresh.orders,
+    holds: previous?.holds ?? fresh.holds,
+    inquiries: previous?.inquiries ?? fresh.inquiries,
+    purchaseOrders: previous?.purchaseOrders ?? fresh.purchaseOrders,
+    auditLogs: previous?.auditLogs ?? fresh.auditLogs,
+    policies: previous?.policies ?? fresh.policies,
+    nextReceiptSeq: previous?.nextReceiptSeq ?? fresh.nextReceiptSeq,
+  };
+
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+  const counts = {};
+  for (const p of db.products) {
+    counts[p.category] = (counts[p.category] || 0) + 1;
+  }
+  // eslint-disable-next-line no-console
+  console.log(`Seed complete. Wrote ${DB_PATH}`);
+  // eslint-disable-next-line no-console
+  console.log(`Staff: ${db.staff.length} (incl. Orlando Jr C. Tordil / admin2@chicandchimes.ph)`);
+  // eslint-disable-next-line no-console
+  console.log(`Products: ${db.products.length} total`);
+  // eslint-disable-next-line no-console
+  console.log(`Per category: ${JSON.stringify(counts)}`);
+  // eslint-disable-next-line no-console
+  console.log(`Orders: ${db.orders.length} | Shifts: ${db.shifts.length} | Holds: ${db.holds.length} | Inquiries: ${db.inquiries.length}`);
 }

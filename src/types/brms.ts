@@ -69,6 +69,7 @@ export interface Product {
   variantsSummary: string;
   colorSizeNote: string;
   imageUrl: string;
+  description?: string;
   isArchived?: boolean;
 }
 

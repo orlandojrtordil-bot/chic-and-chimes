@@ -1,48 +1,77 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
-  Wallet,
-  ShieldCheck,
-  ShoppingCart,
+  ArrowRight,
   Clock,
   Download,
-  Terminal,
-  ArrowRight,
   RotateCcw,
-} from 'lucide-react';
-import { StaffLayout } from '../components/StaffLayout';
-import { useBrms } from '../context/BrmsContext';
-import { formatPHP, formatTimePHT, getStockStatus, downloadCSV } from '../utils/format';
+  ShieldCheck,
+  ShoppingCart,
+  Terminal,
+  Wallet,
+} from "lucide-react";
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import { StaffLayout } from "../components/StaffLayout";
+import { useBrms } from "../context/BrmsContext";
+import {
+  downloadCSV,
+  formatPHP,
+  formatTimePHT,
+  getStockStatus,
+} from "../utils/format";
 
 export const DashboardOverviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { session, orders, products, inquiries, holds, branches, apiPost, addToast } = useBrms();
+  const {
+    session,
+    orders,
+    products,
+    inquiries,
+    holds,
+    branches,
+    apiPost,
+    addToast,
+  } = useBrms();
 
-  const paidOrders = orders.filter((o) => o.status === 'Paid');
+  const paidOrders = orders.filter((o) => o.status === "Paid");
   const todayRevenue = paidOrders.reduce((s, o) => s + o.totalDue, 0);
-  const branchTarget = branches.find((b) => b.id === session?.user.branchId)?.dailyTarget || 60000;
-  const targetPct = Math.min(100, Number(((todayRevenue / branchTarget) * 100).toFixed(1)));
+  const branchTarget =
+    branches.find((b) => b.id === session?.user.branchId)?.dailyTarget || 60000;
+  const targetPct = Math.min(
+    100,
+    Number(((todayRevenue / branchTarget) * 100).toFixed(1)),
+  );
 
-  const lowStockItems = products.filter((p) => getStockStatus(p.stock, p.parLevel).tone !== 'green');
-  const criticalCount = products.filter((p) => p.stock > 0 && p.stock < 3).length;
-  const activeHoldsCount = holds.filter((h) =>
-    ['Confirmed Hold', 'Ready for Pickup', 'New Request'].includes(h.status)
+  const lowStockItems = products.filter(
+    (p) => getStockStatus(p.stock, p.parLevel).tone !== "green",
+  );
+  const criticalCount = products.filter(
+    (p) => p.stock > 0 && p.stock < 3,
   ).length;
-  const pendingInqCount = inquiries.filter((i) => i.status === 'New Request').length;
+  const activeHoldsCount = holds.filter((h) =>
+    ["Confirmed Hold", "Ready for Pickup", "New Request"].includes(h.status),
+  ).length;
+  const pendingInqCount = inquiries.filter(
+    (i) => i.status === "New Request",
+  ).length;
 
   const avgBasket = paidOrders.length ? todayRevenue / paidOrders.length : 0;
 
   const inStockCount = products.filter((p) => p.stock > 0).length;
-  const stockAccuracy = products.length ? Math.round((inStockCount / products.length) * 100) : 0;
+  const stockAccuracy = products.length
+    ? Math.round((inStockCount / products.length) * 100)
+    : 0;
   const marginValues = products.filter((p) => p.unitCost > 0);
   const avgMargin =
     marginValues.length > 0
       ? Number(
           (
-            (marginValues.reduce((s, p) => s + (p.retailPrice - p.unitCost) / p.unitCost, 0) /
+            (marginValues.reduce(
+              (s, p) => s + (p.retailPrice - p.unitCost) / p.unitCost,
+              0,
+            ) /
               marginValues.length) *
             100
-          ).toFixed(1)
+          ).toFixed(1),
         )
       : 0;
 
@@ -51,7 +80,7 @@ export const DashboardOverviewPage: React.FC = () => {
   for (const o of paidOrders) {
     for (const item of o.items) {
       const prod = products.find((p) => p.sku === item.sku);
-      const cat = prod?.category || 'Boutique';
+      const cat = prod?.category || "Boutique";
       catTotals.set(cat, (catTotals.get(cat) || 0) + item.lineTotal);
     }
   }
@@ -63,7 +92,8 @@ export const DashboardOverviewPage: React.FC = () => {
   // Hourly velocity bars computed from real paid orders (10A - 7P)
   const hourlySlots = Array.from({ length: 10 }, (_, i) => {
     const hour = 10 + i;
-    const label = hour === 12 ? '12P' : hour > 12 ? `${hour - 12}P` : `${hour}A`;
+    const label =
+      hour === 12 ? "12P" : hour > 12 ? `${hour - 12}P` : `${hour}A`;
     const val = paidOrders.reduce((s, o) => {
       const h = new Date(o.createdAt).getHours();
       return h === hour ? s + o.totalDue : s;
@@ -71,30 +101,48 @@ export const DashboardOverviewPage: React.FC = () => {
     return { label, val, est: hour === 19 };
   });
   const maxHourly = Math.max(...hourlySlots.map((s) => s.val), 1000);
-  const peakSlot = hourlySlots.reduce((a, b) => (b.val > a.val ? b : a), hourlySlots[0]);
+  const peakSlot = hourlySlots.reduce(
+    (a, b) => (b.val > a.val ? b : a),
+    hourlySlots[0],
+  );
 
   const handleQuickPo = async (sku: string) => {
     const prod = products.find((p) => p.sku === sku);
     if (!prod) return;
     const qty = Math.max(4, prod.parLevel - prod.stock + 2);
     try {
-      await apiPost('/api/purchase-orders', {
+      await apiPost("/api/purchase-orders", {
         supplierId: prod.supplierId,
-        items: [{ sku: prod.sku, productName: prod.name, orderedQty: qty, unitCost: prod.unitCost }],
-        status: 'Draft',
+        items: [
+          {
+            sku: prod.sku,
+            productName: prod.name,
+            orderedQty: qty,
+            unitCost: prod.unitCost,
+          },
+        ],
+        status: "Draft",
         actorName: session?.user.fullName,
       });
-      addToast('success', `Draft Quick PO created for ${prod.name} (x${qty}).`);
-      navigate('/purchase-orders');
+      addToast("success", `Draft Quick PO created for ${prod.name} (x${qty}).`);
+      navigate("/purchase-orders");
     } catch (err: any) {
-      addToast('error', err?.message || 'Unable to create Quick PO.');
+      addToast("error", err?.message || "Unable to create Quick PO.");
     }
   };
 
   const handleDownloadShiftReport = () => {
     downloadCSV(
-      'chic-and-chimes-shift-report.csv',
-      ['Order ID', 'Time', 'Customer', 'Method', 'Net Sales', '12% VAT', 'Total Due'],
+      "chic-and-chimes-shift-report.csv",
+      [
+        "Order ID",
+        "Time",
+        "Customer",
+        "Method",
+        "Net Sales",
+        "12% VAT",
+        "Total Due",
+      ],
       paidOrders.map((o) => [
         o.id,
         formatTimePHT(o.createdAt),
@@ -103,9 +151,9 @@ export const DashboardOverviewPage: React.FC = () => {
         o.netSalesExVat,
         o.outputVat,
         o.totalDue,
-      ])
+      ]),
     );
-    addToast('success', 'Shift report CSV downloaded.');
+    addToast("success", "Shift report CSV downloaded.");
   };
 
   return (
@@ -119,9 +167,11 @@ export const DashboardOverviewPage: React.FC = () => {
           <div className="mt-1 flex items-center gap-2 text-xs text-[#6B6361]">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 font-medium text-[#10B981]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-              {session?.user.branchName || 'Green Hills Flagship'} • Online
+              {session?.user.branchName || "Green Hills Flagship"} • Online
             </span>
-            <span>Operational pulse across boutique floor &amp; stockroom.</span>
+            <span>
+              Operational pulse across boutique floor &amp; stockroom.
+            </span>
           </div>
         </div>
 
@@ -136,7 +186,7 @@ export const DashboardOverviewPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/pos')}
+            onClick={() => navigate("/pos")}
             className="inline-flex items-center gap-2 rounded-xl bg-[#B94A3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#9B3223]"
           >
             <Terminal className="h-3.5 w-3.5" />
@@ -149,7 +199,7 @@ export const DashboardOverviewPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <button
           type="button"
-          onClick={() => navigate('/reports')}
+          onClick={() => navigate("/reports")}
           className="text-left rounded-2xl bg-white border border-[#E9E4E0] p-5 shadow-xs hover:border-[#B94A3B]/40 transition-colors"
         >
           <div className="flex items-center justify-between">
@@ -164,7 +214,9 @@ export const DashboardOverviewPage: React.FC = () => {
             {formatPHP(todayRevenue)}
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-[#6B6361]">
-            <span className="text-[#10B981] font-medium">{paidOrders.length} paid today</span>
+            <span className="text-[#10B981] font-medium">
+              {paidOrders.length} paid today
+            </span>
             <span>{paidOrders.length} orders</span>
           </div>
           <div className="mt-2 h-1.5 w-full rounded-full bg-[#F3F1EF] overflow-hidden">
@@ -181,7 +233,7 @@ export const DashboardOverviewPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('/inventory')}
+          onClick={() => navigate("/inventory")}
           className="text-left rounded-2xl bg-white border border-[#E9E4E0] p-5 shadow-xs hover:border-[#B94A3B]/40 transition-colors"
         >
           <div className="flex items-center justify-between">
@@ -192,18 +244,22 @@ export const DashboardOverviewPage: React.FC = () => {
               <ShieldCheck className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 text-2xl font-bold text-[#1F1D1D]">{stockAccuracy}%</div>
+          <div className="mt-2 text-2xl font-bold text-[#1F1D1D]">
+            {stockAccuracy}%
+          </div>
           <div className="mt-3 flex items-center justify-between text-xs">
             <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#10B981]">
               Healthy Tier
             </span>
-            <span className="text-[#6B6361]">{products.length} SKUs audited</span>
+            <span className="text-[#6B6361]">
+              {products.length} SKUs audited
+            </span>
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => navigate('/inventory')}
+          onClick={() => navigate("/inventory")}
           className="text-left rounded-2xl bg-white border border-[#E9E4E0] p-5 shadow-xs hover:border-[#B94A3B]/40 transition-colors"
         >
           <div className="flex items-center justify-between">
@@ -221,13 +277,15 @@ export const DashboardOverviewPage: React.FC = () => {
             <span className="rounded-full bg-[#FBE3DF] px-2.5 py-0.5 font-semibold text-[#B94A3B]">
               Reorder Required
             </span>
-            <span className="text-[#6B6361]">{criticalCount} Critical (&lt; 3)</span>
+            <span className="text-[#6B6361]">
+              {criticalCount} Critical (&lt; 3)
+            </span>
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => navigate('/inquiries')}
+          onClick={() => navigate("/inquiries")}
           className="text-left rounded-2xl bg-white border border-[#E9E4E0] p-5 shadow-xs hover:border-[#B94A3B]/40 transition-colors"
         >
           <div className="flex items-center justify-between">
@@ -259,12 +317,14 @@ export const DashboardOverviewPage: React.FC = () => {
                 Intraday Sales Velocity &amp; Hourly Trend
               </h2>
               <p className="text-xs text-[#6B6361]">
-                Hourly register turnover compared with baseline daily target run-rate
+                Hourly register turnover compared with baseline daily target
+                run-rate
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] text-[#6B6361]">
               <span className="flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#B94A3B]" /> Actual (₱)
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#B94A3B]" /> Actual
+                (₱)
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-0.5 w-3 bg-[#1F1D1D]" /> Target Run-rate
@@ -274,9 +334,15 @@ export const DashboardOverviewPage: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-3 rounded-xl bg-[#FAF8F6] p-3 border border-[#E9E4E0] mb-5 text-xs">
             <div>
-              <div className="text-[10px] font-semibold uppercase text-[#6B6361]">PEAK WINDOW</div>
-              <div className="mt-0.5 font-bold text-[#1F1D1D]">2:00 PM - 4:00 PM</div>
-              <div className="text-[11px] text-[#B94A3B]">{formatPHP(peakSlot.val)} peak</div>
+              <div className="text-[10px] font-semibold uppercase text-[#6B6361]">
+                PEAK WINDOW
+              </div>
+              <div className="mt-0.5 font-bold text-[#1F1D1D]">
+                2:00 PM - 4:00 PM
+              </div>
+              <div className="text-[11px] text-[#B94A3B]">
+                {formatPHP(peakSlot.val)} peak
+              </div>
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase text-[#6B6361]">
@@ -285,7 +351,9 @@ export const DashboardOverviewPage: React.FC = () => {
               <div className="mt-0.5 font-mono-code font-bold text-[#1F1D1D]">
                 {formatPHP(avgBasket)}
               </div>
-              <div className="text-[11px] text-[#10B981]">{paidOrders.length} orders today</div>
+              <div className="text-[11px] text-[#10B981]">
+                {paidOrders.length} orders today
+              </div>
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase text-[#6B6361]">
@@ -294,7 +362,9 @@ export const DashboardOverviewPage: React.FC = () => {
               <div className="mt-0.5 font-mono-code font-bold text-[#1F1D1D]">
                 {formatPHP(todayRevenue)}
               </div>
-              <div className="text-[11px] text-[#6B6361]">{targetPct}% target capture</div>
+              <div className="text-[11px] text-[#6B6361]">
+                {targetPct}% target capture
+              </div>
             </div>
           </div>
 
@@ -302,13 +372,16 @@ export const DashboardOverviewPage: React.FC = () => {
             {hourlySlots.map((slot) => {
               const hPct = Math.round((slot.val / maxHourly) * 100);
               return (
-                <div key={slot.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                <div
+                  key={slot.label}
+                  className="flex-1 flex flex-col items-center gap-2 h-full justify-end"
+                >
                   <div className="w-full flex items-end justify-center h-32">
                     <div
-                      className={`w-full max-w-[32px] rounded-t-lg transition-all ${
+                      className={`w-full max-w-8 rounded-t-lg transition-all ${
                         slot.est
-                          ? 'border-2 border-dashed border-[#D8D2CD] bg-[#FAF8F6]'
-                          : 'bg-gradient-to-t from-[#B94A3B] to-[#D97F72]'
+                          ? "border-2 border-dashed border-[#D8D2CD] bg-[#FAF8F6]"
+                          : "bg-linear-to-t from-[#B94A3B] to-[#D97F72]"
                       }`}
                       style={{ height: `${hPct}%` }}
                       title={`${slot.label}: ${formatPHP(slot.val)}`}
@@ -325,7 +398,9 @@ export const DashboardOverviewPage: React.FC = () => {
 
         <div className="lg:col-span-5 rounded-2xl bg-white border border-[#E9E4E0] p-5 shadow-xs flex flex-col justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#1F1D1D]">Top Categories</h2>
+            <h2 className="text-base font-bold text-[#1F1D1D]">
+              Top Categories
+            </h2>
             <p className="text-xs text-[#6B6361] mb-4">
               Department breakdown by revenue &amp; contribution
             </p>
@@ -337,7 +412,10 @@ export const DashboardOverviewPage: React.FC = () => {
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-[#1F1D1D]">{cat}</span>
                       <span className="font-mono-code font-bold text-[#1F1D1D]">
-                        {formatPHP(amt)} <span className="text-[#6B6361] font-normal">{pct}%</span>
+                        {formatPHP(amt)}{" "}
+                        <span className="text-[#6B6361] font-normal">
+                          {pct}%
+                        </span>
                       </span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-[#F3F1EF] overflow-hidden">
@@ -353,10 +431,12 @@ export const DashboardOverviewPage: React.FC = () => {
           </div>
 
           <div className="mt-5 flex items-center justify-between border-t border-[#E9E4E0] pt-3 text-xs">
-            <span className="text-[#10B981] font-semibold">Avg Profit Margin: {avgMargin}%</span>
+            <span className="text-[#10B981] font-semibold">
+              Avg Profit Margin: {avgMargin}%
+            </span>
             <button
               type="button"
-              onClick={() => navigate('/reports')}
+              onClick={() => navigate("/reports")}
               className="font-semibold text-[#B94A3B] hover:underline flex items-center gap-1"
             >
               <span>Full Merchandising Report</span>
@@ -371,12 +451,16 @@ export const DashboardOverviewPage: React.FC = () => {
         <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E9E4E0] p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-base font-bold text-[#1F1D1D]">Recent POS Transactions</h2>
-              <p className="text-xs text-[#6B6361]">Verified receipts synchronized across terminals</p>
+              <h2 className="text-base font-bold text-[#1F1D1D]">
+                Recent POS Transactions
+              </h2>
+              <p className="text-xs text-[#6B6361]">
+                Verified receipts synchronized across terminals
+              </p>
             </div>
             <button
               type="button"
-              onClick={() => navigate('/receipts')}
+              onClick={() => navigate("/receipts")}
               className="text-xs font-semibold text-[#B94A3B] hover:underline"
             >
               View Ledger &rarr;
@@ -385,25 +469,34 @@ export const DashboardOverviewPage: React.FC = () => {
 
           <div className="divide-y divide-[#F3F1EF]">
             {paidOrders.slice(0, 5).map((o) => (
-              <div key={o.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+              <div
+                key={o.id}
+                className="py-3 flex items-center justify-between gap-3 text-xs"
+              >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono-code font-bold text-[#1F1D1D]">{o.id}</span>
-                    <span className="text-[#6B6361]">{formatTimePHT(o.createdAt)}</span>
+                    <span className="font-mono-code font-bold text-[#1F1D1D]">
+                      {o.id}
+                    </span>
+                    <span className="text-[#6B6361]">
+                      {formatTimePHT(o.createdAt)}
+                    </span>
                     <span className="rounded bg-[#F3F1EF] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B6361]">
                       {o.customerTier}
                     </span>
                   </div>
                   <div className="mt-0.5 text-[#6B6361]">
                     {o.customerName} • {o.items[0]?.productName}
-                    {o.items.length > 1 ? ` +${o.items.length - 1}` : ''}
+                    {o.items.length > 1 ? ` +${o.items.length - 1}` : ""}
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="font-mono-code font-bold text-[#1F1D1D]">
                     {formatPHP(o.totalDue)}
                   </div>
-                  <div className="text-[11px] text-[#10B981] font-medium">• {o.paymentMethod}</div>
+                  <div className="text-[11px] text-[#10B981] font-medium">
+                    • {o.paymentMethod}
+                  </div>
                 </div>
               </div>
             ))}
@@ -414,7 +507,9 @@ export const DashboardOverviewPage: React.FC = () => {
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-[#1F1D1D]">Restock Alerts &amp; Watchlist</h2>
+                <h2 className="text-base font-bold text-[#1F1D1D]">
+                  Restock Alerts &amp; Watchlist
+                </h2>
                 <span className="rounded-full bg-[#FBE3DF] px-2 py-0.5 text-[10px] font-bold text-[#B94A3B]">
                   {lowStockItems.length} Alerts
                 </span>
@@ -425,7 +520,7 @@ export const DashboardOverviewPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => navigate('/inventory')}
+              onClick={() => navigate("/inventory")}
               className="text-xs font-semibold text-[#B94A3B] hover:underline"
             >
               Manage SKUs &rarr;
@@ -447,7 +542,9 @@ export const DashboardOverviewPage: React.FC = () => {
                       className="h-10 w-10 rounded-lg object-cover bg-white shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#1F1D1D] truncate">{p.name}</div>
+                      <div className="text-xs font-semibold text-[#1F1D1D] truncate">
+                        {p.name}
+                      </div>
                       <div className="font-mono-code text-[11px] text-[#B94A3B]">
                         {p.sku} • {p.stock} left (Par: {p.parLevel})
                       </div>
@@ -456,9 +553,9 @@ export const DashboardOverviewPage: React.FC = () => {
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        st.tone === 'red'
-                          ? 'bg-[#FEE2E2] text-[#DC2626]'
-                          : 'bg-[#FEF3C7] text-[#D97706]'
+                        st.tone === "red"
+                          ? "bg-[#FEE2E2] text-[#DC2626]"
+                          : "bg-[#FEF3C7] text-[#D97706]"
                       }`}
                     >
                       {st.label}

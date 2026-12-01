@@ -268,7 +268,8 @@ export function createInitialDatabase() {
 
 const CATEGORIES = ['Dresses & Apparel', 'Handbags', 'Footwear', 'Fragrances', 'Home & Decor'];
 const GENDERS = ['For Men', 'For Women'];
-const PRODUCTS_PER_CATEGORY_GENDER = 525;
+const PRODUCTS_PER_CATEGORY_GENDER = 100;
+const MAX_PRODUCTS = 1000;
 
 const SUPPLIER_BY_CATEGORY = {
   'Dresses & Apparel': 'SUP-01',
@@ -1079,7 +1080,7 @@ function shortDesc(category, gender, name) {
       }
     }
 
-    return products;
+    return products.slice(0, MAX_PRODUCTS);
   }
 
   return {

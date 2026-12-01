@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, Search, ArrowRight, User, Phone } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
@@ -22,6 +22,7 @@ export const CustomerLoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
+
     try {
       if (tab === 'signin') {
         if (!identifier.trim() || !password) {
@@ -35,7 +36,7 @@ export const CustomerLoginPage: React.FC = () => {
           secret: password,
         });
         addToast('success', 'Welcome back to Chic & Chimes VIP Portal.');
-      } else {
+      } else if (tab === 'register') {
         await registerVip({
           fullName: fullName.trim(),
           email: identifier.trim(),
@@ -44,6 +45,7 @@ export const CustomerLoginPage: React.FC = () => {
         });
         addToast('success', 'VIP Silver account created! Enjoy 3% instant boutique savings.');
       }
+
       navigate('/catalogue');
     } catch (err: any) {
       setError(err?.message || 'Unable to sign in.');
@@ -51,6 +53,17 @@ export const CustomerLoginPage: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  // Prevent form clear on Escape while request is running
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        setError('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [submitting]);
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#FAF8F6]">
@@ -68,7 +81,7 @@ export const CustomerLoginPage: React.FC = () => {
         <div className="my-10 space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-[#10B981]">
             <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-            <span>Real-Time Store Concierge Online • PH Flagship Network</span>
+            <span>Real-Time Store Concierge Online &bull; PH Flagship Network</span>
           </div>
 
           <div>
@@ -89,12 +102,12 @@ export const CustomerLoginPage: React.FC = () => {
             boutique floors before your visit.
           </p>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-3 max-w-md">
+          <div className="rounded-2xl border border-white/10 bg-white/4 p-5 space-y-3 max-w-md">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#D8C7C3] font-semibold uppercase tracking-wider">
                 BOUTIQUE CONCIERGE STATUS
               </span>
-              <span className="text-[#10B981] font-medium">Green Hills • BGC • Rockwell</span>
+              <span className="text-[#10B981] font-medium">Green Hills &bull; BGC &bull; Rockwell</span>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-black/25 p-3">
@@ -114,7 +127,7 @@ export const CustomerLoginPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-[11px] text-[#9E9592]">
-          <span>Flagship Locations: Green Hills • BGC High Street • Rockwell</span>
+          <span>Flagship Locations: Green Hills &bull; BGC High Street &bull; Rockwell</span>
           <span>Philippine DPA 2012 / RA 10173 compliant</span>
         </div>
       </aside>

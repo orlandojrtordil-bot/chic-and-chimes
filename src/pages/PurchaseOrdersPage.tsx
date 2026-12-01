@@ -170,7 +170,7 @@ export const PurchaseOrdersPage: React.FC = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search PO number (e.g. PO-2026-089) or supplier..."
-          className="flex-1 min-w-[220px] rounded-xl bg-[#F3F1EF] px-3.5 py-2 text-xs outline-none"
+          className="flex-1 min-w-55 rounded-xl bg-[#F3F1EF] px-3.5 py-2 text-xs outline-none"
         />
         <div className="flex flex-wrap gap-1.5">
           {['All POs', 'Draft', 'Sent', 'In Transit'].map((t) => (

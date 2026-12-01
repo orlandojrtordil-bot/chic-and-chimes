@@ -11,10 +11,10 @@ import {
 } from 'lucide-react';
 import { StaffLayout } from '../components/StaffLayout';
 import { useBrms } from '../context/BrmsContext';
-import { downloadCSV, formatTimePHT } from '../utils/format';
+import { downloadCSV, formatPHP, formatTimePHT } from '../utils/format';
 
 export const AdminConsolePage: React.FC = () => {
-  const { session, staff, branches, auditLogs, policies, apiPost, apiPatch, addToast } = useBrms();
+  const { session, staff, branches, auditLogs, policies, orders, products, apiPost, apiPatch, addToast } = useBrms();
 
   const [staffQuery, setStaffQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -143,6 +143,152 @@ export const AdminConsolePage: React.FC = () => {
             <UserPlus className="h-3.5 w-3.5" />
             <span>Invite Staff User</span>
           </button>
+        </div>
+      </div>
+
+      {/* Executive HQ Network Overview (distinct from Store Manager dashboard) */}
+      <div className="mb-6 rounded-2xl border border-[#E9E4E0] bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#231F20] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                <Store className="h-3 w-3" /> Executive HQ
+              </span>
+              <h2 className="text-base font-bold text-[#1F1D1D]">Network Overview</h2>
+            </div>
+            <p className="mt-1 text-xs text-[#6B6361]">
+              Centralized oversight across Green Hills Flagship (BR-01), BGC High Street (BR-02),
+              and Rockwell Power Plant (BR-03).
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddStaff(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9E4E0] px-3 py-1.5 text-xs font-semibold hover:bg-[#FAF8F6]"
+            >
+              <UserPlus className="h-3.5 w-3.5" /> Manage Staff
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadAudit}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9E4E0] px-3 py-1.5 text-xs font-semibold hover:bg-[#FAF8F6]"
+            >
+              <Download className="h-3.5 w-3.5" /> Export Audit CSV
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+          {[
+            {
+              label: 'NETWORK REVENUE',
+              value: formatPHP(
+                orders
+                  .filter((o) => o.status === 'Paid')
+                  .reduce((s, o) => s + o.totalDue, 0),
+              ),
+              sub: `${orders.filter((o) => o.status === 'Paid').length} settled orders`,
+            },
+            {
+              label: 'ACTIVE STAFF',
+              value: `${staff.filter((s) => s.status === 'Active').length} / ${staff.length}`,
+              sub: 'Across all role tiers',
+            },
+            {
+              label: 'ACTIVE BRANCHES',
+              value: `${branches.length} Locations`,
+              sub: 'All terminals reporting online',
+            },
+            {
+              label: 'TAX & COMPLIANCE',
+              value: '12% VAT • DPA 2012',
+              sub: `BIR Series ${policies.receiptSeries}`,
+            },
+          ].map((k) => (
+            <div key={k.label} className="rounded-xl bg-[#FAF8F6] border border-[#E9E4E0] p-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B6361]">
+                {k.label}
+              </div>
+              <div className="mt-1 font-mono-code text-lg font-bold text-[#1F1D1D]">{k.value}</div>
+              <div className="text-[11px] text-[#6B6361]">{k.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 rounded-xl border border-[#E9E4E0] p-3.5">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B6361] mb-2">
+              BRANCH COMPARISON
+            </div>
+            <div className="space-y-2">
+              {branches.map((b) => {
+                const rev = orders
+                  .filter((o) => o.branchId === b.id && o.status === 'Paid')
+                  .reduce((s, o) => s + o.totalDue, 0);
+                const orderCount = orders.filter((o) => o.branchId === b.id).length;
+                const skuCount = products.filter((p) => ((p as any).branchStock?.[b.id] || 0) > 0).length;
+                return (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-[#FAF8F6] px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-[#1F1D1D]">
+                          {b.name}
+                        </div>
+                        <div className="font-mono-code text-[10px] text-[#6B6361]">
+                          {b.id} • {orderCount} orders • {skuCount} SKUs
+                        </div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono-code text-sm font-bold text-[#B84A39]">
+                      {formatPHP(rev)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#E9E4E0] p-3.5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B6361]">
+                GOVERNANCE &amp; AUDIT
+              </span>
+              <ShieldCheck className="h-3.5 w-3.5 text-[#10B981]" />
+            </div>
+            <div className="space-y-1.5 text-[11px] mb-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[#6B6361]">Admins / Managers / Cashiers</span>
+                <span className="font-mono-code font-semibold text-[#1F1D1D]">
+                  {staff.filter((s) => s.role === 'admin').length} /{' '}
+                  {staff.filter((s) => s.role === 'manager').length} /{' '}
+                  {staff.filter((s) => s.role === 'cashier').length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#6B6361]">POS security toggles</span>
+                <span className="font-mono-code font-semibold text-[#10B981]">
+                  {Object.values(policies).filter((v) => v === true).length} active
+                </span>
+              </div>
+            </div>
+            <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+              {auditLogs.slice(0, 3).map((log) => (
+                <div key={log.id} className="border-l-2 border-[#B84A39] pl-2 text-[10px]">
+                  <div className="text-[#1F1D1D] truncate">
+                    <span className="font-semibold">{log.actorName}</span> {log.action}
+                  </div>
+                  <div className="font-mono-code text-[#9A918E]">
+                    {log.branchId} • {log.entryHash.slice(0, 10)}...
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

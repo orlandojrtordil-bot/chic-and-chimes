@@ -1,17 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import {
-  Building2,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  ShieldCheck,
-  ArrowRight,
-  Monitor,
-  BadgeCheck,
-  KeyRound,
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
 import { useBrms } from '../context/BrmsContext';
 
@@ -23,10 +12,9 @@ interface StaffLoginPageProps {
 
 export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'cashier' }) => {
   const navigate = useNavigate();
-  const { login, branches, terminals, addToast } = useBrms();
+  const { login, addToast } = useBrms();
 
   const [role, setRole] = useState<StaffRoleVariant>(initialRole);
-  const [branchId, setBranchId] = useState('BR-01');
   const [terminalId, setTerminalId] = useState('TERM-01');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -61,13 +49,13 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !submitting) {
         clearForm();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [submitting, clearForm]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,11 +88,11 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
 
     setSubmitting(true);
     try {
-      const session = await login({
+      const session: any = await login({
         role,
         identifier: identifier.trim(),
         secret: password,
-        branchId: role === 'admin' ? 'ALL' : branchId,
+        branchId: role === 'admin' ? 'ALL' : 'BR-01',
         terminalId,
         twoFactorCode: twoFactorCode.replace(/\D/g, ''),
         openingFloat: 5000,
@@ -149,7 +137,7 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
       : 'Multi-branch governance, role-based access control, and immutable SHA-256 audit trails.';
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#FAF8F6]">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#FAF9F7]">
       {/* Left Brand Panel (~45%) */}
       <aside
         className="lg:w-[45%] flex flex-col justify-between p-8 lg:p-12 text-white"
@@ -181,7 +169,7 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
             </span>
           </div>
 
-          <h1 className="font-serif-display text-3xl lg:text-4xl font-bold leading-tight tracking-tight text-white">
+          <h1 className="font-heading text-3xl lg:text-4xl font-bold leading-tight tracking-tight text-white">
             {leftHeadline}
           </h1>
           <p className="text-sm text-[#C8BEB9] leading-relaxed max-w-md">{leftDesc}</p>
@@ -198,47 +186,45 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
               </span>
             </div>
 
-            {role === 'admin' ? (
-              <div className="space-y-2 pt-1 text-xs text-[#E5DCD8]">
-                {(branches.length
-                  ? branches
-                  : [
-                      { id: 'BR-01', name: 'Green Hills Flagship' },
-                      { id: 'BR-02', name: 'BGC High Street' },
-                      { id: 'BR-03', name: 'Rockwell Power Plant' },
-                    ]
-                ).map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-[#10B981]/20 px-1.5 py-0.5 font-mono-code text-[10px] text-[#10B981]">
-                        {b.id}
-                      </span>
-                      <span>{b.name}</span>
-                    </div>
-                    <span className="text-[#9E9592]">Connected</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-2 pt-1 text-xs text-[#E5DCD8]">
-                <div className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-2.5">
-                  <span className="text-[#A89F9B]">Assigned Branch</span>
-                  <span className="font-medium">Green Hills Flagship (BR-01)</span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-2.5">
-                  <span className="text-[#A89F9B]">Register Hardware</span>
-                  <span className="font-medium">Terminal 01 • Scanner &amp; Printer Ready</span>
-                </div>
-                {role === 'cashier' && (
+            {role === 'cashier' && (
+              <>
+                <div className="space-y-2 pt-1 text-xs text-[#E5DCD8]">
                   <div className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-2.5">
-                    <span className="text-[#A89F9B]">Standard Opening Float</span>
-                    <span className="font-mono-code font-semibold text-white">₱5,000.00</span>
+                    <span className="text-[#A89F9B]">Barcode Scanner</span>
+                    <span className="flex items-center gap-1 font-medium text-white">
+                      Ready <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                    </span>
                   </div>
-                )}
-              </div>
+                  <div className="flex items-center justify-between rounded-xl bg-black/25 px-3 py-2.5">
+                    <span className="text-[#A89F9B]">Receipt Printer</span>
+                    <span className="flex items-center gap-1 font-medium text-white">
+                      Online <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3 mt-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#D8C7C3]">Active Shift</span>
+                      <div className="text-xs font-semibold text-white">Shift #412 • Green Hills Flagship</div>
+                    </div>
+                    <div className="flex items-center gap-2 rounded bg-[#B84A39]/20 px-2 py-1 text-[10px] font-semibold text-[#FBE3DF]">
+                      <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Online
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3 mt-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#D8C7C3]">Opening Float</span>
+                      <div className="font-mono-code text-xl font-bold text-white">₱5,000.00</div>
+                    </div>
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#B84A39]/30 border border-[#B84A39]/50 text-[#FBE3DF]">
+                      💵
+                    </div>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -253,58 +239,59 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
       <main className="flex-1 flex flex-col justify-center items-center p-6 lg:p-12">
         <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm border border-[#E9E4E0]">
           <div className="flex items-center justify-between mb-3">
-            <span className="inline-flex items-center rounded-md bg-[#FBE3DF] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B94A3B]">
+            <span className="inline-flex items-center rounded-md bg-[#FBE3DF] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9A2F22]">
               {role === 'cashier'
                 ? 'POS REGISTER ACCESS'
                 : role === 'manager'
                 ? 'SECURE TERMINAL ACCESS'
                 : 'EXECUTIVE HQ PORTAL'}
             </span>
-            <Link
-              to="/login/customer"
-              className="text-xs font-medium text-[#6B6361] hover:text-[#B94A3B]"
-            >
-              VIP Customer Portal &rarr;
-            </Link>
+            {role === 'admin' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F3F1EF] px-2.5 py-0.5 text-[10px] font-medium text-[#1F1D1D] font-mono-code">
+                ENTERPRISE V2.4 • PORT: 9443
+              </span>
+            ) : role === 'manager' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F3F1EF] px-2.5 py-0.5 text-[10px] font-medium text-[#1F1D1D] font-mono-code">
+                SECURE TERMINAL • PORT: 8443
+              </span>
+            ) : null}
           </div>
 
-          <h2 className="font-serif-display text-2xl font-bold text-[#1F1D1D]">
+          <h2 className="font-heading text-2xl font-bold text-[#1F1D1D]">
             {role === 'cashier'
               ? 'POS Register Sign In'
               : role === 'manager'
-              ? 'Store Manager Sign In'
-              : 'Admin & HQ Portal'}
+              ? 'Welcome Back'
+              : 'Sign In to Admin Console'}
           </h2>
           <p className="mt-1 text-xs text-[#6B6361]">
             {role === 'cashier'
-              ? 'Sign in with your cashier credentials to open your shift and process checkouts.'
+              ? 'Sign in with your cashier credentials to open your shift and process boutique checkouts.'
               : role === 'manager'
               ? 'Sign in to access boutique operations, live POS register, and inventory controls.'
               : 'Sign in to manage branches, staff permissions, pricing rules, and financial reports.'}
           </p>
 
-          {/* Shared Role Switcher: Cashier | Store Manager | Owner / Admin */}
-          <div className="mt-5">
+          <div className="mt-6">
             <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B6361] mb-1.5">
               SELECT PERSONNEL ROLE
             </label>
             <div className="grid grid-cols-3 rounded-xl bg-[#F3F1EF] p-1 gap-1">
-              {(
-                [
-                  { id: 'cashier', label: 'Cashier' },
-                  { id: 'manager', label: 'Store Manager' },
-                  { id: 'admin', label: 'Owner / Admin' },
-                ] as const
-              ).map((item) => (
+              {[
+                { id: 'cashier', label: 'Cashier' },
+                { id: 'manager', label: 'Store Manager' },
+                { id: 'admin', label: 'Owner / Admin' },
+              ].map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => switchRole(item.id)}
-                  className={`rounded-lg py-2 text-xs font-semibold transition-all ${
+                  onClick={() => switchRole(item.id as StaffRoleVariant)}
+                  className={[
+                    'rounded-lg py-2 text-xs font-semibold transition-all',
                     role === item.id
-                      ? 'bg-[#B94A3B] text-white shadow-sm'
-                      : 'text-[#6B6361] hover:text-[#1F1D1D]'
-                  }`}
+                      ? 'bg-[#B84A39] text-white shadow-sm'
+                      : 'text-[#6B6361] hover:text-[#1F1D1D]',
+                  ].join(' ')}
                 >
                   {item.label}
                 </button>
@@ -313,20 +300,19 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {/* Branch / Terminal / Scope */}
             {role === 'admin' ? (
               <div>
                 <label className="block text-xs font-medium text-[#1F1D1D] mb-1.5">
                   Administrative Scope
                 </label>
                 <div className="relative">
-                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6361]" />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6361]">🏢</span>
                   <select
                     value="ALL"
                     disabled
                     className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-4 py-2.5 text-sm text-[#1F1D1D] outline-none"
                   >
-                    <option value="ALL">All Branches — HQ Master Console</option>
+                    <option value="ALL">3 Locations Active</option>
                   </select>
                 </div>
               </div>
@@ -336,33 +322,19 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                   {role === 'cashier' ? 'Register / Terminal' : 'Store Branch & Register'}
                 </label>
                 <div className="relative">
-                  <Monitor className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6361]" />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6361]">🖥️</span>
                   <select
                     value={terminalId}
-                    onChange={(e) => {
-                      setTerminalId(e.target.value);
-                      const t = terminals.find((x) => x.id === e.target.value);
-                      if (t) setBranchId(t.branchId);
-                    }}
-                    className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-4 py-2.5 text-sm text-[#1F1D1D] outline-none focus:ring-2 focus:ring-[#B94A3B]/30"
+                    onChange={(e) => setTerminalId(e.target.value)}
+                    className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-4 py-2.5 text-sm text-[#1F1D1D] outline-none focus:ring-2 focus:ring-[#B84A39]/30"
                   >
-                    {(terminals.length
-                      ? terminals
-                      : [
-                          { id: 'TERM-01', branchId: 'BR-01', name: 'Green Hills Flagship — Terminal 01 (Drawer #01)' },
-                          { id: 'TERM-02', branchId: 'BR-01', name: 'Green Hills Flagship — Terminal 02 (Drawer #02)' },
-                        ]
-                    ).map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
+                    <option value="TERM-01">Green Hills Flagship (BR-01) — Terminal 01 (Drawer #01)</option>
+                    <option value="TERM-02">Green Hills Flagship (BR-01) — Terminal 02 (Drawer #02)</option>
                   </select>
                 </div>
               </div>
             )}
 
-            {/* Email / Employee ID */}
             <div>
               <label className="block text-xs font-medium text-[#1F1D1D] mb-1.5">
                 {role === 'cashier'
@@ -372,7 +344,7 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                   : 'Executive Email or HQ ID'}
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6361]" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6361]">✉</span>
                 <input
                   type="text"
                   value={identifier}
@@ -384,19 +356,18 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                       ? 'manager@chicandchimes.ph or EMP-...'
                       : 'executive@chicandchimes.ph'
                   }
-                  className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-4 py-2.5 text-sm text-[#1F1D1D] placeholder:text-[#9A918E] outline-none focus:ring-2 focus:ring-[#B94A3B]/30"
+                  className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-4 py-2.5 text-sm text-[#1F1D1D] placeholder:text-[#9A918E] outline-none focus:ring-2 focus:ring-[#B84A39]/30"
                 />
               </div>
             </div>
 
-            {/* Password / PIN */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-medium text-[#1F1D1D]">
                   {role === 'cashier'
                     ? 'Password or 4-Digit POS PIN'
                     : role === 'manager'
-                    ? 'Password'
+                    ? 'Security Password / Shift PIN'
                     : 'Master Password'}
                 </label>
                 <span className="text-[11px] text-[#6B6361]">
@@ -408,14 +379,29 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                 </span>
               </div>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6361]" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6361]">🔒</span>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter credentials"
-                  className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-10 py-2.5 text-sm text-[#1F1D1D] placeholder:text-[#9A918E] outline-none focus:ring-2 focus:ring-[#B94A3B]/30"
+                  className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-10 py-2.5 text-sm text-[#1F1D1D] placeholder:text-[#9A918E] outline-none focus:ring-2 focus:ring-[#B84A39]/30"
                 />
+                {role === 'admin' && (
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                      <span
+                        key={i}
+                        className={[
+                          'w-5 h-5 rounded border border-[#E9E4E0] bg-[#F3F1EF] flex items-center justify-center text-[11px] font-mono-code font-bold text-[#1F1D1D]',
+                          i <= password.length ? 'border-[#B84A39] text-[#B84A39]' : '',
+                        ].join(' ')}
+                      >
+                        •
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
@@ -427,7 +413,6 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
               </div>
             </div>
 
-            {/* Cashier Opening Cash Float Confirmation */}
             {role === 'cashier' && (
               <div>
                 <label className="block text-xs font-medium text-[#1F1D1D] mb-1.5">
@@ -438,47 +423,57 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                   onClick={() => setFloatConfirmed((v) => !v)}
                   className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm border transition-colors ${
                     floatConfirmed
-                      ? 'bg-[#F3F1EF] border-[#B94A3B]/30 text-[#1F1D1D]'
+                      ? 'bg-[#F3F1EF] border-[#B84A39]/30 text-[#1F1D1D]'
                       : 'bg-[#F3F1EF] border-transparent text-[#6B6361]'
                   }`}
                 >
                   <span className="font-mono-code font-medium">
                     ₱5,000.00 (Verified by Store Manager)
                   </span>
-                  <BadgeCheck
-                    className={`h-4 w-4 ${floatConfirmed ? 'text-[#B94A3B]' : 'text-[#9A918E]'}`}
-                  />
+                  <span className={`h-4 w-4 ${floatConfirmed ? 'text-[#B84A39]' : 'text-[#9A918E]'}`}>
+                    ✓
+                  </span>
                 </button>
               </div>
             )}
 
-            {/* Admin 2FA */}
             {role === 'admin' && (
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-[#1F1D1D]">
-                    2FA Verification Code
-                  </label>
-                  <span className="text-[11px] font-medium text-[#10B981]">
-                    Authenticator / YubiKey
-                  </span>
-                </div>
+                <label className="block text-xs font-medium text-[#1F1D1D] mb-1.5">
+                  Security PIN / 2FA Code
+                </label>
                 <div className="relative">
-                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6361]" />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={twoFactorCode}
-                    onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="6-digit code"
-                    className="w-full rounded-xl bg-[#F3F1EF] pl-10 pr-4 py-2.5 font-mono-code text-sm tracking-[0.25em] text-[#1F1D1D] placeholder:tracking-normal placeholder:text-[#9A918E] outline-none focus:ring-2 focus:ring-[#B94A3B]/30"
-                  />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6361]">🔑</span>
+                  <div className="flex gap-2">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                      <input
+                        key={i}
+                        type="text"
+                        maxLength={1}
+                        value={twoFactorCode[i - 1] || ''}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, '');
+                          setTwoFactorCode((prev) => prev.slice(0, i - 1) + v + prev.slice(i));
+                          if (v && i < 6) {
+                            ((e.target as HTMLInputElement).nextElementSibling as HTMLElement | null)?.focus();
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Backspace' && !(e.target as HTMLInputElement).value && i > 1) {
+                            ((e.target as HTMLInputElement).previousElementSibling as HTMLElement | null)?.focus();
+                          }
+                        }}
+                        className="w-8 h-10 rounded-xl bg-[#F3F1EF] flex items-center justify-center text-center text-[12px] font-mono-code font-bold text-[#1F1D1D] outline-none focus:ring-2 focus:ring-[#B84A39]/30 text-center"
+                      />
+                    ))}
+                  </div>
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-[#6B6361]">
+                    6-digit code
+                  </span>
                 </div>
               </div>
             )}
 
-            {/* Checkbox & Secondary link */}
             <div className="flex items-center justify-between text-xs pt-1">
               <label className="flex items-center gap-2 text-[#1F1D1D] cursor-pointer">
                 <input
@@ -495,13 +490,13 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                     else if (role === 'manager') setRememberRegister(e.target.checked);
                     else setTrustDevice(e.target.checked);
                   }}
-                  className="h-4 w-4 rounded accent-[#B94A3B]"
+                  className="h-4 w-4 rounded accent-[#B84A39]"
                 />
                 <span>
                   {role === 'cashier'
                     ? 'Keep terminal unlocked during active shift'
                     : role === 'manager'
-                    ? 'Remember this register'
+                    ? 'Remember this register terminal'
                     : 'Trust this HQ device for 12h'}
                 </span>
               </label>
@@ -510,19 +505,29 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                 <button
                   type="button"
                   onClick={handleRequestPinReset}
-                  className="font-medium text-[#B94A3B] hover:underline"
+                  className="font-medium text-[#B84A39] hover:underline"
                 >
                   Request PIN Reset
                 </button>
-              ) : (
+              ) : role === 'manager' ? (
                 <button
                   type="button"
                   onClick={() =>
                     addToast('info', 'Contact HQ Security Operations to reset your password.')
                   }
-                  className="font-medium text-[#B94A3B] hover:underline"
+                  className="font-medium text-[#B84A39] hover:underline"
                 >
                   Forgot password?
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    addToast('info', 'Contact HQ Security Operations to reset admin credentials.')
+                  }
+                  className="font-medium text-[#B84A39] hover:underline"
+                >
+                  Reset Admin Credentials?
                 </button>
               )}
             </div>
@@ -536,7 +541,7 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
             <button
               type="submit"
               disabled={submitting}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#B94A3B] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#9B3223] disabled:opacity-60 transition-colors"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#B84A39] py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#9A2F22] disabled:opacity-60 transition-colors"
             >
               <span>
                 {submitting
@@ -547,40 +552,24 @@ export const StaffLoginPage: React.FC<StaffLoginPageProps> = ({ initialRole = 'c
                   ? 'Sign In as Store Manager'
                   : 'Sign In to Admin Console'}
               </span>
-              <ArrowRight className="h-4 w-4" />
+              <span style={{ display: 'inline-block', width: 0, height: 0, borderLeft: '4px solid currentColor', borderTop: '4px solid transparent', borderBottom: '4px solid transparent', marginLeft: '2px' }} aria-hidden="true" />
             </button>
-
-            {/* Keyboard Hints for Manager / Admin */}
-            {(role === 'manager' || role === 'admin') && (
-              <div className="flex items-center justify-center gap-4 pt-1 text-[11px] text-[#6B6361]">
-                <span>
-                  <kbd className="rounded border border-[#E9E4E0] bg-[#FAF8F6] px-1.5 py-0.5 font-mono-code text-[10px]">
-                    Enter
-                  </kbd>{' '}
-                  Submit
-                </span>
-                <span>
-                  <kbd className="rounded border border-[#E9E4E0] bg-[#FAF8F6] px-1.5 py-0.5 font-mono-code text-[10px]">
-                    Tab
-                  </kbd>{' '}
-                  Switch field
-                </span>
-                <span>
-                  <kbd className="rounded border border-[#E9E4E0] bg-[#FAF8F6] px-1.5 py-0.5 font-mono-code text-[10px]">
-                    Esc
-                  </kbd>{' '}
-                  Clear
-                </span>
-              </div>
-            )}
           </form>
 
           <div className="mt-6 border-t border-[#E9E4E0] pt-4 text-center text-[11px] text-[#6B6361] flex items-center justify-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#10B981] shrink-0" />
-            <span>
-              All POS transactions, cash drawer openings, and overrides are audit-logged under your
-              Staff ID.
+            <span className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true">
+              ✓
             </span>
+            <span>
+              All POS transactions, cash drawer openings, and discounts are recorded under your Cashier ID.
+            </span>
+          </div>
+
+          <div className="mt-4 text-center text-xs text-[#6B6361]">
+            Shopping as a VIP member?{' '}
+            <Link to="/login/customer" className="font-semibold text-[#B84A39] hover:underline">
+              Customer Sign In &rarr;
+            </Link>
           </div>
         </div>
       </main>

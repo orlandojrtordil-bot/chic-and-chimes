@@ -15,7 +15,15 @@ import { useBrms } from '../context/BrmsContext';
 import { formatPHP, formatTimePHT } from '../utils/format';
 
 export const ReceiptsShiftPage: React.FC = () => {
-  const { session, orders, shifts, apiPost, addToast, globalSearch } = useBrms();
+  const { session, orders, shifts, apiPost, addToast, globalSearch, lastPaidOrder } = useBrms();
+
+  const [recentId, setRecentId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lastPaidOrder) return undefined;
+    setRecentId(lastPaidOrder.id);
+    const t = setTimeout(() => setRecentId(null), 6000);
+    return () => clearTimeout(t);
+  }, [lastPaidOrder]);
 
   const [tenderFilter, setTenderFilter] = useState<'All' | 'Cash' | 'Digital' | 'Card'>('All');
   const [selectedOrderId, setSelectedOrderId] = useState<string>(orders[0]?.id || '');
@@ -290,6 +298,15 @@ export const ReceiptsShiftPage: React.FC = () => {
                         {o.status === 'Voided' && (
                           <span className="ml-1.5 rounded bg-[#FEE2E2] px-1.5 py-0.5 text-[10px] text-[#DC2626]">
                             VOID
+                          </span>
+                        )}
+                        {recentId === o.id && (
+                          <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#059669]">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75 motion-reduce:animate-none" />
+                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                            </span>
+                            Recent
                           </span>
                         )}
                       </td>

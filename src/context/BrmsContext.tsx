@@ -13,6 +13,7 @@ import {
   SessionState,
   Shift,
   StaffUser,
+  Supplier,
   Terminal,
 } from '../types/brms';
 
@@ -20,6 +21,15 @@ interface Toast {
   id: string;
   type: 'success' | 'error' | 'info';
   message: string;
+}
+
+export interface BagItem {
+  sku: string;
+  name: string;
+  retailPrice: number;
+  vipPrice: number;
+  qty: number;
+  imageUrl: string;
 }
 
 interface BrmsContextValue {
@@ -41,6 +51,16 @@ interface BrmsContextValue {
   cart: CartItem[];
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
   selectedCustomerId: string | null;
+  bag: BagItem[];
+  addToBag: (sku: string, qty?: number) => void;
+  updateBagQty: (sku: string, delta: number) => void;
+  removeFromBag: (sku: string) => void;
+  clearBag: () => void;
+  scanReady: boolean;
+  armScanner: () => void;
+  disarmScanner: () => void;
+  lastPaidOrder: { id: string; at: number } | null;
+  setLastPaidOrder: (v: { id: string; at: number } | null) => void;
   activeHoldId: string | null;
   toasts: Toast[];
   globalSearch: string;
@@ -67,8 +87,9 @@ interface BrmsContextValue {
 
 const BrmsContext = createContext<BrmsContextValue | null>(null);
 
-const SESSION_KEY = 'cc_brms_session';
+const SESSION_KEY = 'brms-session';
 const OFFLINE_QUEUE_KEY = 'cc_brms_offline_orders';
+const BAG_KEY = 'cc_customer_bag';
 
 const DEFAULT_POLICIES: SecurityPolicies = {
   requireManagerPinOver15: true,
@@ -93,7 +114,7 @@ export const BrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [terminals, setTerminals] = useState<Terminal[]>([]);
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -105,14 +126,30 @@ export const BrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [nextReceiptSeq, setNextReceiptSeq] = useState<number>(885);
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [bag, setBag] = useState<BagItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(BAG_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [scanReady, setScanReady] = useState(false);
+  const [lastPaidOrder, setLastPaidOrder] = useState<{ id: string; at: number } | null>(null);
+
+  const armScanner = useCallback(() => setScanReady(true), []);
+  const disarmScanner = useCallback(() => setScanReady(false), []);
 
   const addToast = useCallback((type: Toast['type'], message: string) => {
     const id = Math.random().toString(36).slice(2);
-    setToasts((prev) => [...prev, { id, type, message }]);
+    setToasts((prev) => {
+      if (prev.some((t) => t.type === type && t.message === message)) return prev;
+      return [...prev, { id, type, message }];
+    });
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4200);
@@ -217,7 +254,18 @@ export const BrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         body: JSON.stringify(body || {}),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed');
+      if (!res.ok) {
+        if (res.status === 401) {
+          sessionStorage.removeItem(SESSION_KEY);
+          setSession(null);
+          setCart([]);
+          setSelectedCustomerId(null);
+          setActiveHoldId(null);
+          addToast('error', data.error || 'Session expired. Please log in again.');
+          // Navigate to login - but we can't here, the caller should handle it
+        }
+        throw new Error(data.error || 'Request failed');
+      }
       await refreshData();
       return data;
     },
@@ -356,6 +404,74 @@ export const BrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveHoldId(null);
   };
 
+  // Persist customer shopping bag across reloads.
+  useEffect(() => {
+    try {
+      localStorage.setItem(BAG_KEY, JSON.stringify(bag));
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [bag]);
+
+  const addToBag = (sku: string, qty = 1) => {
+    const prod = products.find((p) => p.sku === sku);
+    if (!prod) return;
+    const available = Math.max(0, prod.stock - (prod.reserved || 0));
+    if (available <= 0) {
+      addToast('error', `${prod.name} has no unreserved stock available.`);
+      return;
+    }
+    const vipPrice = Number((prod.retailPrice * 0.95).toFixed(2));
+    setBag((prev) => {
+      const existing = prev.find((i) => i.sku === sku);
+      if (existing) {
+        if (existing.qty + qty > available) {
+          addToast('error', `Only ${available} unit(s) of ${prod.name} available.`);
+          return prev;
+        }
+        return prev.map((i) => (i.sku === sku ? { ...i, qty: i.qty + qty } : i));
+      }
+      return [
+        ...prev,
+        {
+          sku: prod.sku,
+          name: prod.name,
+          retailPrice: prod.retailPrice,
+          vipPrice,
+          qty: Math.min(qty, available),
+          imageUrl: prod.imageUrl,
+        },
+      ];
+    });
+    addToast('success', `${prod.name} added to your bag.`);
+  };
+
+  const updateBagQty = (sku: string, delta: number) => {
+    const prod = products.find((p) => p.sku === sku);
+    const available = prod ? Math.max(0, prod.stock - (prod.reserved || 0)) : 99;
+    setBag((prev) =>
+      prev
+        .map((i) => {
+          if (i.sku !== sku) return i;
+          const nextQty = i.qty + delta;
+          if (nextQty > available) {
+            addToast('error', `Only ${available} unit(s) available in stock.`);
+            return i;
+          }
+          return { ...i, qty: nextQty };
+        })
+        .filter((i) => i.qty > 0)
+    );
+  };
+
+  const removeFromBag = (sku: string) => {
+    setBag((prev) => prev.filter((i) => i.sku !== sku));
+  };
+
+  const clearBag = () => {
+    setBag([]);
+  };
+
   const loadHoldToCart = (hold: Hold) => {
     const prod = products.find((p) => p.sku === hold.sku);
     const maxStock = prod ? Math.max(hold.qty, prod.stock) : hold.qty;
@@ -410,6 +526,16 @@ export const BrmsProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setCart,
         selectedCustomerId,
         activeHoldId,
+        bag,
+        addToBag,
+        updateBagQty,
+        removeFromBag,
+        clearBag,
+        scanReady,
+        armScanner,
+        disarmScanner,
+        lastPaidOrder,
+        setLastPaidOrder,
         toasts,
         globalSearch,
         setGlobalSearch,

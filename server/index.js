@@ -16,7 +16,11 @@ function sha256(input) {
 function loadDb() {
   if (fs.existsSync(DB_PATH)) {
     try {
-      return JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
+      const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
+      if (Array.isArray(parsed.products) && parsed.products.length > 1000) {
+        parsed.products = parsed.products.slice(0, 1000);
+      }
+      return parsed;
     } catch {
       // fallthrough to seed
     }
@@ -29,7 +33,15 @@ function loadDb() {
 let db = loadDb();
 
 function saveDb() {
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
+  const dbPath = DB_PATH;
+  const tmpPath = dbPath + '.tmp';
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, dbPath);
+  } catch {
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    throw new Error('Failed to write database atomically');
+  }
 }
 
 function appendAudit({ actorName, actorRole, branchId, terminalId = 'TERM-01', action, entityType, entityId, beforeValue = null, afterValue = null }) {
@@ -100,7 +112,7 @@ app.post('/api/auth/login', (req, res) => {
   if (role === 'customer') {
     const cust = db.customers.find(
       (c) =>
-        c.email.toLowerCase() === String(identifier || '').trim().toLowerCase() ||
+        c.email.toLowerCase() === String(identifier || '').trim().toLowerCase() || c.mobile.replace(/\s+/g, '') === String(identifier || '').trim().replace(/\s+/g, '') || c.vipCode.toLowerCase() === String(identifier || '').trim().toLowerCase() ||
         c.mobile.replace(/\s+/g, '') === String(identifier || '').trim().replace(/\s+/g, '') ||
         c.vipCode.toLowerCase() === String(identifier || '').trim().toLowerCase()
     );
@@ -882,6 +894,22 @@ app.get('/', (req, res) => {
       policies: '/api/policies'
     }
   });
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('UNCAUGHT EXCEPTION! Shutting down...', err);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('UNHANDLED REJECTION! Shutting down...', reason);
+  process.exit(1);
+});
+
+process.on('exit', (code) => {
+  if (code === 4294967295) {
+    console.error('API exited silently with code 4294967295 - likely port 3001 was already in use.');
+  }
 });
 
 app.listen(PORT, () => {

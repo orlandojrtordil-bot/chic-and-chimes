@@ -220,6 +220,14 @@ export interface SecurityPolicies {
   receiptSeries: string;
 }
 
+export interface Supplier {
+  id: string;
+  name: string;
+  categoryFocus: string;
+  contactEmail: string;
+  leadTimeDays: number;
+}
+
 export interface SessionState {
   token: string;
   user: {

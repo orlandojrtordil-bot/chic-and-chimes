@@ -17,6 +17,7 @@ import {
   Split,
 } from 'lucide-react';
 import { StaffLayout } from '../components/StaffLayout';
+import { ProductImage } from '../components/ui';
 import { ManagerPinModal } from '../components/ManagerPinModal';
 import { useBrms } from '../context/BrmsContext';
 import type { CartItem } from '../types/brms';
@@ -54,6 +55,11 @@ export const PosCheckoutPage: React.FC = () => {
     addToast,
     globalSearch,
     nextReceiptSeq,
+    scanReady,
+    armScanner,
+    disarmScanner,
+    lastPaidOrder,
+    setLastPaidOrder,
   } = useBrms();
 
   const navigate = useNavigate();
@@ -71,6 +77,23 @@ export const PosCheckoutPage: React.FC = () => {
   const [lastRemoved, setLastRemoved] = useState<CartItem | null>(null);
   const [undoTimer, setUndoTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [recentVisible, setRecentVisible] = useState(false);
+
+  // Arm scanner: focus the search input and auto-disarm after a short window.
+  useEffect(() => {
+    if (!scanReady) return undefined;
+    searchInputRef.current?.focus();
+    const t = setTimeout(() => disarmScanner(), 8000);
+    return () => clearTimeout(t);
+  }, [scanReady, disarmScanner]);
+
+  // Reveal the animated "Just Paid" marker for a few seconds after a sale.
+  useEffect(() => {
+    if (!lastPaidOrder) return undefined;
+    setRecentVisible(true);
+    const t = setTimeout(() => setRecentVisible(false), 6000);
+    return () => clearTimeout(t);
+  }, [lastPaidOrder]);
 
   const activeQuery = (localSearch || globalSearch).trim().toLowerCase();
 
@@ -157,6 +180,9 @@ export const PosCheckoutPage: React.FC = () => {
       clearCart();
       setCashTendered('');
       setManualDiscountPct(0);
+      if (!asParked && res.order?.id) {
+        setLastPaidOrder({ id: res.order.id, at: Date.now() });
+      }
       addToast(
         'success',
         asParked
@@ -202,7 +228,7 @@ export const PosCheckoutPage: React.FC = () => {
   return (
     <StaffLayout breadcrumb="PHP (₱) Store Ledger • POS & Checkout">
       {/* Sub-header telemetry bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3.5 border border-[#E9E4E0] shadow-xs">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/95 p-3.5 border border-border-warm shadow-xs">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F1EF] px-3 py-1 text-xs font-medium text-[#1F1D1D]">
             <span className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -215,9 +241,31 @@ export const PosCheckoutPage: React.FC = () => {
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                const code = localSearch.trim().toLowerCase();
+                if (!code) return;
+                const exact = products.find((p) => p.sku.toLowerCase() === code);
+                if (exact) {
+                  e.preventDefault();
+                  addToCart(exact.sku);
+                  setLocalSearch('');
+                  disarmScanner();
+                  addToast('success', `${exact.name} added to cart.`);
+                }
+              }}
               placeholder="Scan barcode or search SKU..."
-              className="w-full rounded-xl bg-[#F3F1EF] pl-9 pr-3 py-1.5 text-xs text-[#1F1D1D] outline-none focus:ring-2 focus:ring-[#B94A3B]/30"
+              className={`w-full rounded-xl bg-[#F3F1EF] pl-9 py-1.5 text-xs text-[#1F1D1D] outline-none transition-shadow ${
+                scanReady
+                  ? 'pr-20 ring-2 ring-[#B94A3B] ring-offset-1'
+                  : 'pr-3 focus:ring-2 focus:ring-[#B94A3B]/30'
+              }`}
             />
+            {scanReady && (
+              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-[#B94A3B] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white animate-pulse motion-reduce:animate-none">
+                Scan Ready
+              </span>
+            )}
           </div>
         </div>
 
@@ -274,7 +322,7 @@ export const PosCheckoutPage: React.FC = () => {
           </div>
 
           {parkedOrders.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#FBE3DF]/60 border border-[#B94A3B]/20 px-3.5 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-brand-tint/60 border border-brand-primary/20 px-3.5 py-2 text-xs">
               <span className="font-semibold text-[#B94A3B]">Parked Carts:</span>
               {parkedOrders.map((po) => (
                 <button
@@ -300,11 +348,9 @@ export const PosCheckoutPage: React.FC = () => {
                 >
                   <div>
                     <div className="relative h-40 w-full overflow-hidden rounded-xl bg-[#F3F1EF]">
-                      <img
-                        src={p.imageUrl}
-                        alt={p.name}
+                      <ProductImage
+                        product={p}
                         className="h-full w-full object-cover"
-                        loading="lazy"
                       />
                       <span
                         className={`absolute top-2.5 right-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-xs ${
@@ -361,6 +407,22 @@ export const PosCheckoutPage: React.FC = () => {
               Active Cart ({cart.reduce((s, i) => s + i.qty, 0)} items)
             </span>
           </div>
+
+          {recentVisible && lastPaidOrder && (
+            <div className="flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#ECFDF5] px-3 py-2 text-xs">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#10B981]" />
+              </span>
+              <span className="font-semibold text-[#059669]">Just Paid</span>
+              <span className="font-mono-code text-[#1F1D1D]">{lastPaidOrder.id}</span>
+              <span className="ml-auto font-mono-code font-semibold text-[#B94A3B]">
+                {formatPHP(
+                  orders.find((o) => o.id === lastPaidOrder.id)?.totalDue || 0,
+                )}
+              </span>
+            </div>
+          )}
 
           {/* Customer VIP Card */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FAF8F6] border border-[#E9E4E0] p-3">
